@@ -1,61 +1,67 @@
 # Reporting results
 
-Both positive and negative results matter — the ladder is designed so
-every outcome collapses part of the attribution tree. Post an issue on
-this repo with the template below (attach the files, don't inline big
-logs).
+## Purpose
+
+- Both positive and negative results matter: the ladder is designed so
+  that every outcome collapses part of the attribution tree.
+- Post an issue on this repository using the template below. Attach the
+  files; do not inline large logs.
 
 ## Environment
 
-- Board: BC-250 (Cyan Skillfish), BIOS build (stock P3.00 `07595ca3…` /
-  stock P5.00 `0d6f136c…` / an early P5.00 build / a community mod —
-  name it; the builder prints the detected layout)
-- SPI dump sha256 (of YOUR dump, before modification):
-- Donor file used (`A3MSTX_3.70E` sha256 `bf419288…` or other):
-- Programmer model (CH347A/T48/Pico-serprog/…) and flash software, or
-  USB/EFI-shell / `flashrom -p internal` route:
-- OS used for runtime tests (distro, kernel):
+- Board: BC-250 (Cyan Skillfish); BIOS build (stock P3.00 `07595ca3…`,
+  stock P5.00 `0d6f136c…`, an early P5.00 build, or a community mod: name
+  it; the builder prints the detected layout).
+- SPI dump sha256 (of your dump, before modification): ____.
+- Donor file used (`A3MSTX_3.70E`, sha256 `bf419288…`, or other): ____.
+- Programmer model (CH347A, T48, Pico-serprog, …) and flash software, or
+  the USB/EFI-shell or `flashrom -p internal` route: ____.
+- OS used for the runtime tests (distribution, kernel): ____.
 
-## Path A — runtime replay
+## Path A: runtime replay
 
-For each level you ran (`c1` / `b2a` / `b2b` / `b2c`):
+- For each level you ran (`c1`, `b2a`, `b2b`, `b2c`), report:
+- level: ____ (power-cycled between levels: yes/no).
+- `<level>_result.json` (attach), with the key fields: `ok_writes` and
+  whether it equals `n_writes`; `readback_match` (e.g. `37/59`);
+  `mmio_status` (exit code, `TIMEOUT`, or `skipped`); the `any_alive`
+  verdict.
+- Whether the board hung during the MMIO probe, and whether a power cycle
+  recovered it.
+- `dmesg` after the attempt, and the `lspci` diff.
 
-- level: ____ (power-cycled between levels? yes/no)
-- `<level>_result.json` (attach) — key fields to mention:
-  - `ok_writes` and whether it equals `n_writes`
-  - `readback_match` (e.g. `37/59`)
-  - `mmio_status` (exit code / TIMEOUT / skipped)
-  - `any_alive` verdict
-- did the board hang during the MMIO probe? did a power cycle recover?
-- `dmesg` after the attempt, `lspci` diff
+## Path B: flash ladder
 
-## Path B — flash ladder
+- For each image you flashed (one per boot), report:
+- image name and sha256, and your dump's sha256.
+- Flash speed; readback verified (yes/no).
+- Booted (POST yes/no; how far: PSP debug LEDs, display, or Linux).
+- If booted: the §4 outputs (`mmUVD_VERSION`, `mmUVD_STATUS`,
+  `mmUVD_POWER_STATUS`, `lspci`, the `dmesg` `amdgpu` lines).
+- Rollback to factory: original hash recovered (yes/no).
 
-For each image you flashed (one per boot):
+## Interpretation
 
-- image name + sha256, and your dump's sha256
-- flashed at which speed, readback verified? (yes/no)
-- booted? (POST yes/no, how far: PSP debug LEDs / display / Linux)
-- if booted: the §4 outputs — `mmUVD_VERSION`, `mmUVD_STATUS`,
-  `mmUVD_POWER_STATUS`, `lspci`, `dmesg` amdgpu lines
-- rollback to factory: confirmed hash recovered? (yes/no)
+- C1 does not boot: the gasket signature is enforced (R2 strict); the
+  flash path is closed.
+- C1 boots and MMIO stays dead: expected (bank 12 alone is the 26.08
+  scope).
+- B2a boots and `mmUVD_VERSION` is real: a positive result; full
+  attribution data; report immediately.
+- B2a does not boot while C1 booted: a configuration-tail, enable, or
+  policy-mirror problem.
+- Only B2c does not boot: bank `0x0e` is absent on this silicon (R1
+  negative).
+- Replay `readback_match` is low: some SMN registers refuse runtime
+  writes; list which (the addresses are in the JSON).
+- Replay writes land and MMIO stays dead at every level: the fabric locks
+  at runtime; the flash path is the remaining one.
 
-## Interpretation cheatsheet (for your own analysis)
+## Rules
 
-| Result | Meaning |
-|--------|---------|
-| C1 doesn't boot | gasket signature enforced (R2 strict) — flash path closed |
-| C1 boots, MMIO still dead | expected (bank-12 alone is the 26.08 scope) |
-| B2a boots, `mmUVD_VERSION` real | **win** — full attribution data, post immediately |
-| B2a bricks, C1 booted | config tail / enable / policy mirror problem |
-| only B2c bricks | bank-0e absent on this silicon (R1 negative) |
-| replay `readback_match` low | some SMN registers refuse runtime writes — list which (addresses are in the JSON) |
-| replay writes OK, MMIO dead at every level | fabric locks at runtime — flash path is the remaining one |
-
-## What NOT to do
-
-- Don't flash an image built from someone else's dump.
-- Don't skip the triple-dump/hash step.
-- Don't run two levels back-to-back without a power cycle (recipe levels
-  are cumulative by design; mixing states muddies attribution).
-- Don't paste private keys/tokens/serials in the report.
+- Do not flash an image built from someone else's dump.
+- Do not skip the triple-dump/hash step (§0 of `FLASHING.md`).
+- Do not run two levels back-to-back without a power cycle: the recipe
+  levels are cumulative by design, and mixing states invalidates the
+  attribution.
+- Do not paste private keys, tokens, or serial numbers into the report.
