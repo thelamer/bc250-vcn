@@ -17,8 +17,12 @@ Prerequisites (Linux, on the BC250 itself, root):
   * optional: daveconde-bc250-vcn-enable (env BC250_VCN_PATH) for the MMIO
       probe phase. If absent, the script stops after the SMN readback.
 
-Hardware-safety facts learned from earlier runs (a1v1/a1v2):
-  * The SMN write path never hung the board (1461/1461 writes landed).
+Hardware-safety facts learned from earlier runs and community reports:
+  * The a1v2 full 1461-write run never completed; do not cite it as a
+    completed write test.
+  * The first closed-bank write (c1, bank 12) wedges the SMU mailbox on
+    stock P3.00 (community report 2026-09-02): this is the expected
+    result of level c1. Recovery is a power cycle.
   * The unlock raises the SMU power profile (vddcr); the script snapshots
     the six touched registers and restores them before continuing.
   * A VCN MMIO read while the fabric is still CLOSED can hard-hang the

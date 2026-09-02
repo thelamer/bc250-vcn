@@ -74,9 +74,11 @@
 ## Path A: runtime recipe (no flash, reversible, ~10 minutes)
 
 - The replay script applies one recipe level to the live system through
-  the SMU SMN write primitive (the primitive that landed 1461/1461
-  writes in the earlier full-gasket experiment). A power cycle restores
-  the factory state.
+  the SMU secure-access SMN write primitive (Q3 0x2A/0x2B/0x2C after the
+  Q3 0x27 unlock). Expect the FIRST closed-bank write (bank 12, c1
+  level) to time out and wedge the SMU mailbox on a stock board: that
+  outcome confirms the closed-fabric model. A power cycle restores the
+  factory state.
 - Requirements: Linux on the BC250, root, and
   [bc250-smu-unlock](https://github.com/rw-r-r-0644/bc250-smu-unlock)
   (set `BC250_SMU_PATH`). Optional:

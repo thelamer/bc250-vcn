@@ -65,3 +65,14 @@
   levels are cumulative by design, and mixing states invalidates the
   attribution.
 - Do not paste private keys, tokens, or serial numbers into the report.
+
+## 2026-09-02 — Artem Artem — level c1 — stock P3.00 / PMFW 88.6.0
+
+- Node: Path A -> c1 -> "first closed-bank write wedges SMU (mem64)".
+- ok_writes: 0; WRITE FAIL[0] group 0x201 0x0900c234; Q3 0x2C timeout.
+- unlock() works (gate 0xFD -> unlocked), SMU survives.
+- Also verified: mem64 passes full 32-bit SMN addresses (0x0115A870 reads
+  fine; non-responding fabric ranges wedge); fw-window 0x28/0x29 gives no
+  access; raw config 0xB8/0xBC hard-hangs the machine.
+- Confirms the closed-fabric model; Path A falsified for bank 12.
+- Action for tester: stop Path A; Path B (flash ladder) unaffected.

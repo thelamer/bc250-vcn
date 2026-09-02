@@ -169,11 +169,17 @@ $PS1 container:  0x100 header (sizes, sha256(body) @ +0xd0, RSA tail)
   message exists; the donor BIOS shows the unlock is ~170 SMN writes
   across five group types, in phase order (clear → program → commit),
   several of which the PSP performs through its private SMN window.
-- The empirical test already exists: Linux runs later than DXE and with
-  the same fabric state, and the SMU SMN write primitive from Linux is
-  proven (1461/1461 writes landed in the a1v2 experiment). Late writes
-  are therefore possible, and the runtime recipe in this package is
-  exactly that test.
+- The runtime write primitive from Linux is proven to REACH the SMU
+  (mailbox accepted), but writes into a CLOSED fabric bank are not proven
+  to land: the earlier a1v2 1461-write experiment never completed (its run
+  log ends at the unlock stage), and on 2026-09-02 a community tester on
+  stock P3.00 observed the very first bank-12 write of level c1 wedge the
+  SMU mailbox (Q3 0x2C timeout). The only completed runtime replay is the
+  2026-08-26 56-write bank-12 attempt over the fire-and-forget Q3 0x98
+  primitive: writes were accepted but produced no observable state change
+  (control register 0x1 -> 0x1, VCN MMIO stayed all-ones). The runtime
+  recipe in this package is therefore a falsification test of the
+  closed-fabric model, not a proven unlock path.
 - If the runtime replay opens VCN MMIO, no DXE driver is needed. If it
   does not (e.g. because lock-once registers refuse runtime writes), a
   DXE driver, running even later in the same locked environment, cannot
@@ -219,9 +225,13 @@ $PS1 container:  0x100 header (sizes, sha256(body) @ +0xd0, RSA tail)
   facts in §3 (syscall `0x7C` semantics, stage table, abort behavior); the
   lineage universality in §1 (public stock files, hash-verified against
   the community's documented hashes).
-- Proven on hardware: the Linux SMN write primitive (1461/1461 writes
-  landed); VCN MMIO reads hang/return `0xffffffff` while the VCN fabric
-  is closed.
+- Proven on hardware: VCN MMIO reads hang/return `0xffffffff` while the
+  VCN fabric is closed; host-side SMN access to the closed bank-12 is
+  unavailable through every tested path (mem64 Q3 0x2A/0x2C -> SMU
+  timeout after the first closed-bank write; fw-window 0x28/0x29 -> no
+  access; raw config 0xB8/0xBC -> hard hang; fire-and-forget Q3 0x98 ->
+  writes accepted but silently dropped). NOT proven: a completed
+  full-gasket runtime replay (the a1v2 1461-write run never finished).
 - Derived, untested on hardware: that programming ingredients 1–5 (with
   the policy mirrors) opens VCN MMIO. That is precisely what the two test
   paths in this package measure.
