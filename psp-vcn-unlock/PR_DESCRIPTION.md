@@ -141,9 +141,12 @@ flash-image ladder (C1/B2a/B2b/B2c)
   `b2c`). A data abort during TOS stage application fails loudly;
   recovery is a reflash (flash path) or a power cycle (runtime path).
 - R2 (does the encrypted PSP bootloader verify the gasket's RSA tail?):
-  unknown statically. Every ladder image ships with the RSA tail zeroed,
-  so a booting image answers R2 as "not enforced or tolerant"; a
-  non-booting C1 closes the flash path until signing is solved.
+  answered "enforced" on P3.00 by the community field report below: a
+  single-bit flip of the gasket RSA signature alone prevents boot. Every
+  ladder image ships with the RSA tail zeroed, so on P3.00-class boards
+  the images are expected to be rejected before the VCN records are
+  applied; a booting image on any other lineage still answers R2 as "not
+  enforced or tolerant" for that lineage.
 - R3 (does the gasket group executor apply appended records?): inferred
   from the additive container format. C1's boot or no-boot separates
   container rejection from record semantics.
@@ -158,6 +161,43 @@ flash-image ladder (C1/B2a/B2b/B2c)
   follows the fabric gate, lies outside this PR's scope, and is documented
   in `MECHANISM.md` as the next step.
 
+## P3.00 field report (community, 2026-09-02/03)
+
+Reported by Artem (BC-250, BIOS P3.00, PMFW 88.6.0, MeiMeiDXE v2.1).
+
+- Path A, level `c1`: the first write fails — `WRITE FAIL [0] group
+  0x201 0x0900c234 <- 0x00000000`, `queue 3 msg 0x2C timed out - SMU
+  wedged`, `ok_writes: 0`. The unlock itself works on that board (gate
+  `0xFD` → unlocked, SMU alive), so the failure is specific to the
+  closed bank-12 range.
+- Address-width hypothesis tested and retracted by the reporter:
+  `smn_read32(0x0115A870)` returns normally, so the mem64 primitive
+  (Q3 `0x2A/0x2B/0x2C`) carries the full 32-bit SMN address;
+  `0x0105A870`/`0x0905A870` time out. The wedge is region-specific
+  (fabric not answering), not an address-width limit.
+- Closed `0x0900Cxxx` was unreachable through every host-side transport
+  tested on that board: mem64 Q3 (`0x2A/0x2C`) → SMU timeout/wedge;
+  fw-window (`0x28/0x29`) → no working access; raw config `0xB8/0xBC` →
+  hard hang of the whole machine.
+- Path B: `testC1_probe_gasket.bin` built clean (builder 6/6 PASS, donor
+  SHA accepted, flashrom VERIFIED) but the board did not boot; rollback
+  through an external programmer (Pico 2 serprog) restored the original
+  image and the board booted again.
+- Minimal R2 test on the same board: exactly one bit of the first byte
+  of the gasket RSA signature flipped (`0x984d50: 0x14 → 0x15`), nothing
+  else changed (container size, signed body, `sha256(body)`, PSP
+  directory/Fletcher32, policy `0x45` all identical). Flash VERIFIED;
+  the board did not boot; the untouched image boots after restore.
+  Conclusion (reporter's, high confidence): on P3.00 the PSP verifies
+  the gasket RSA signature before accepting the container, so
+  zeroed-tail ladder images are filtered before the VCN records are
+  applied.
+- Discrepancy, unresolved: the 26.08 replay on the author's board
+  accepted all 56 bank-12 writes (first write `0x0900c234` included,
+  control-run readback `0x0900c234` `0x0 → 0x1`); on this P3.00 board
+  the same first write wedges the SMU. Candidate variables: SMU-unlock
+  completeness, BIOS mod state, PMFW version, library version.
+
 ## Requested tests, in this order
 
 - Path A (approximately 10 minutes, no flash): run
@@ -168,9 +208,11 @@ flash-image ladder (C1/B2a/B2b/B2c)
 - Path B (flash route): follow `flash/FLASHING.md` exactly, starting with
   the triple dump and the rollback drill, and flash
   `testC1_probe_gasket.bin` first.
-- C1 boots ⇒ R2 is answered "not enforced" and the remaining ladder is
-  unblocked. C1 does not boot ⇒ the flash path is closed until signing is
-  solved; both outcomes resolve R2.
+- C1 boots ⇒ R2 is "not enforced" on that board and the remaining ladder
+  is unblocked. C1 does not boot ⇒ consistent with the P3.00 field
+  report (R2 enforced there); the flash path is closed on that lineage
+  until signing is solved. Either outcome is informative — the field
+  report covers P3.00 only.
 - Reports go through `FEEDBACK.md`; negative results carry the same value
   as positive ones.
 
@@ -204,8 +246,10 @@ flash-image ladder (C1/B2a/B2b/B2c)
 - Runtime replay is reversible by power cycle. MMIO probes are
   subprocess-isolated with a timeout, and results are saved before each
   probe.
-- Openly untested: R2, R1, and the end-to-end claim itself. Every static
-  statement is hash-verifiable from the public source images.
+- Openly untested by the author: R1 and the end-to-end claim itself;
+  R2 is answered for P3.00 by the community field report (enforced
+  there). Every static statement is hash-verifiable from the public
+  source images.
 
 ## Sources
 
@@ -217,8 +261,10 @@ flash-image ladder (C1/B2a/B2b/B2c)
   documented hashes (P3.00 `07595ca3…`, P5.00 `0d6f136c…`), from
   https://elektricm.github.io/amd-bc250-docs/bios/flashing/.
 - Donor: Cezanne `A3MSTX_3.70E`, sha256 `bf41928820c7e7c8…`.
-- Runtime primitives: `bc250-smu-unlock` (SMU `0x98` SMN write path;
-  1461/1461 writes proven in the full-gasket replay) and
+- Runtime primitives: `bc250-smu-unlock` (SMU Q3 `0x2B/0x2C` mem64 SMN
+  write path; verified 2026-08-26: 56/56 bank-12 writes accepted with
+  the SMU alive per write, control-run readback `0x0900c234` `0x0 →
+  0x1`; the full 1461-write replay has not been run) and
   `daveconde/bc250-vcn-enable` (MMIO probe helpers).
 
 ## Пояснение на русском
@@ -258,6 +304,18 @@ flash-image ladder (C1/B2a/B2b/B2c)
   `0x0e` (полный рецепт). Прошивка — стандартными маршрутами сообщества
   (USB/EFI shell, `flashrom`, программатор); протокол — в
   `flash/FLASHING.md`.
+- Полевой отчёт P3.00 (Artem, 02–03.09): первая запись c1
+  (`0x0900c234`) вешает SMU на его плате; mem64-примитив передаёт полный
+  32-битный SMN-адрес (клин региональный, не разрядность — проверено
+  чтением `0x0115A870`); закрытый `0x0900Cxxx` недоступен через все
+  проверенные host-транспорты (mem64 Q3 — таймаут SMU, fw-window
+  `0x28/0x29` — нет доступа, raw config `0xB8/0xBC` — полный завис
+  машины). Path B: C1 не грузится; однобитный флип RSA-подписи гаскета
+  (`0x984d50: 0x14→0x15`, больше ничего не менялось) — плата не
+  грузится, оригинал после отката грузится ⇒ на P3.00 RSA-подпись
+  гаскета проверяется до применения контейнера (R2 = «enforced» для
+  P3.00). Расхождение с платой автора (26.08: все 56 записей приняты) —
+  предмет разбирательства.
 - Что просим у сообщества: прогнать путь A по уровням (цикл питания между
   уровнями) и приложить JSON-результаты; либо путь B по протоколу,
   начиная с C1. Отчёт — по шаблону `FEEDBACK.md`; отрицательные
