@@ -264,6 +264,9 @@ def build_ladders(live, cez):
     cz280 = cgroups[0x280]
     assert cz280[243] == (0x0001F8A4, 0x0) and cz280[303] == (0x03D20128, 0xFFFF0000)
     cfg = cz280[243:304]          # 61-record fabric config tail
+    # v3: donor writes NBIF 0x1c78c=0x107 in group 0x201 (record 839); no later
+    # group overwrites it and the 0x45 policy does not list it. v2 ladder missed it.
+    NBIF_201 = [(0x01C78C, 0x107)]
     assert len(cfg) == 61
 
     cz203, cz281 = addr_map(cgroups[0x203]), addr_map(cgroups[0x281])
@@ -299,7 +302,7 @@ def build_ladders(live, cez):
         0x281: rgroups[0x281],
     }
     B2A = {
-        0x201: rgroups[0x201] + b12_201,
+        0x201: rgroups[0x201] + NBIF_201 + b12_201,
         0x203: rgroups[0x203],
         0x210: [(0x0003E810, 6)] + r210[1:] + [(0x0001F8A4, 0xB),
                                                (0x0001F820, 0x185103)],
@@ -310,7 +313,7 @@ def build_ladders(live, cez):
     B2B[0x203] = port_window_bank(rgroups[0x203], cz203)
     B2B[0x281] = port_window_bank(rgroups[0x281], cz281)
     B2C = dict(B2B)
-    B2C[0x201] = rgroups[0x201] + b0e_201 + b12_201
+    B2C[0x201] = rgroups[0x201] + NBIF_201 + b0e_201 + b12_201
     B2C[0x280] = (r280[:48] + [b0e_280[0], b12_280[0]]
                   + b0e_clear[1:] + b12_clear[1:]
                   + cfg + b0e_commit + r280[50:] + b12_commit)
@@ -486,6 +489,7 @@ def validate_and_write(live, cez, L, out_dir, name, groups,
                              (0x03D2011C, 0x107FF),
                              (0x01C788, 0xFF), (0x01C760, 0xFF400000))]
         chk('fabric config tail ported', len(seq) == 7, f'found={len(seq)}')
+        chk('0x1c78c=0x107 present (0x201)', dict(gd[0x201]).get(0x01C78C) == 0x107)
         g210 = dict(gd[0x210])
         chk('0x3e810=6 + 1f8a4/1f820',
             g210.get(0x0003E810) == 6 and g210.get(0x0001F8A4) == 0xB
