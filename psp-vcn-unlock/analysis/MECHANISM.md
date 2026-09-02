@@ -196,11 +196,16 @@ $PS1 container:  0x100 header (sizes, sha256(body) @ +0xd0, RSA tail)
   status unproven; isolated to the last step only (B2c), which C1/B2a/B2b
   never touch. On a data abort the TOS aborts the stage (no silent skip),
   so a wrong guess fails visibly, and recovery is a reflash.
-- R2 (does the encrypted BL verify the gasket's RSA tail?): status
-  unknown statically; isolated by design, because all images ship with
-  the RSA tail zeroed on purpose. If any ladder image boots, R2 is
-  answered "not enforced (or tolerant)" and the gasket edit path is open;
-  if none boot, signing must be addressed (a different project).
+- R2 (does the encrypted BL verify the gasket's RSA tail?):
+  **ANSWERED 2026-09-03 — STRICT.** Field experiment on stock P3.00
+  (PMFW 88.6.0): flipping a single bit of the gasket RSA tail (offset
+  0x984d50) in an otherwise byte-identical working image prevents boot;
+  restoring the byte restores boot immediately. Therefore all
+  zeroed-signature ladder images are rejected by the PSP before any VCN
+  record applies. The ladder remains as the exact recipe and will become
+  flashable only when a correctly signed container is available. The
+  `$PS1` blob loader in TOS checks sizes only — the enforcement lives in
+  the encrypted bootloader, consistent with this result.
 - R3 (does the gasket group executor apply unknown/appended records?):
   status inferred (additive container, donor-derived blocks); isolated
   by C1 versus the live dump, because C1 adds only bank 12 and its
