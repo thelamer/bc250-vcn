@@ -88,6 +88,14 @@ fba0dda0c1938ffc24780132a04eef46245fe73b62251fc197d6a29135cfccc3  testB2b_window
   drives unplugged), `blk0:`, `Flash.nsh`, wait, power off, remove the
   stick, clear CMOS (battery out 60 s). Details and warnings: the
   community guide linked at the top.
+- AFU tool boundary (checked against the official AMI Aptio 5.x AFU User
+  Guide, pp. 10-11, 21): `Flash.nsh` runs `AfuEfix64.efi Robin5.00 /p /b
+  /n /k /x /rlc:e`, and none of those flags write non-BIOS regions of the
+  chip — only `/RLC:M` reprograms the whole ROM including the PSP area.
+  Treat the EFI route as BIOS-region-only: an experiment whose payload
+  lives in the PSP region (the ladder's gasket hole, a policy-container
+  edit) must go through a hardware programmer or `flashrom -p internal`,
+  or it silently tests nothing.
 - `flashrom` from the running OS (advanced): back up twice, diff the 64 KB
   blocks first, write only differing regions with a layout file, and
   verify the read-back hash before rebooting. The community guide's
