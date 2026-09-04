@@ -1,0 +1,9 @@
+# Built ladder images (16 MB each) are built locally from YOUR dump +
+# the donor; they are intentionally not committed. See flash/FLASHING.md.
+flash/images/
+# runtime replay outputs
+*_result.json
+*.mmio.json
+# python
+__pycache__/
+*.pyc
